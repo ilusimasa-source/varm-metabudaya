@@ -44,7 +44,7 @@
         <i class="fa-solid fa-map-location-dot"></i>
       </div>
       <div class="min-w-0">
-        <h1 class="font-bold text-sm sm:text-lg leading-tight tracking-wide truncate">VARM Maps</h1>
+        <h1 class="font-bold text-sm sm:text-lg leading-tight tracking-wide truncate">VARM Cibeber</h1>
         <p class="hidden sm:block text-[11px] text-emerald-200 leading-none truncate">Villages Archives and Metabudaya Berbasis Maps</p>
       </div>
     </div>
@@ -235,6 +235,11 @@
     const map = L.map('map', { zoomControl: false }).setView([-6.7600, 106.3450], 12);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
+    const osmBase = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { attribution: '&copy; OpenStreetMap', maxZoom: 19 }
+    ).addTo(map);
+
     const esriSat = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       { attribution: '&copy; Esri | VARM Cibeber', maxNativeZoom: 17, maxZoom: 19 }
@@ -243,20 +248,13 @@
       'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
       { attribution: '&copy; Esri', maxNativeZoom: 17, maxZoom: 19 }
     );
-    const osmFallback = L.tileLayer(
-      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      { attribution: '&copy; OpenStreetMap', maxZoom: 19 }
-    );
+    const esriHybrid = L.layerGroup([esriSat, esriLabels]);
 
-    const hybridGroup = L.layerGroup([esriSat, esriLabels]).addTo(map);
-    let fallbackSwitched = false;
-    esriSat.on('tileerror', () => {
-      if (!fallbackSwitched) {
-        fallbackSwitched = true;
-        map.removeLayer(hybridGroup);
-        osmFallback.addTo(map);
-      }
-    });
+    L.control.layers(
+      { 'Peta (OSM)': osmBase, 'Satelit (Esri)': esriHybrid },
+      null,
+      { position: 'bottomleft' }
+    ).addTo(map);
 
     const markersLayer = L.layerGroup().addTo(map);
     map.on('click', (e) => {
@@ -351,8 +349,13 @@
 
     async function loadTradisi() {
       const container = document.getElementById('listTradisi');
+      const timeoutMs = 8000;
       try {
-        const { data, error } = await db.from('tradisi_budaya').select('*');
+        const queryPromise = db.from('tradisi_budaya').select('*');
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Koneksi database timeout (cek RLS / jaringan).')), timeoutMs)
+        );
+        const { data, error } = await Promise.race([queryPromise, timeoutPromise]);
         if (error) {
           container.innerHTML = `<div class="text-center text-xs text-red-500 py-6">Gagal memuat data: ${escapeHtml(error.message)}</div>`;
           return;
@@ -360,7 +363,7 @@
         dataTradisi = (data || []).sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
         renderData();
       } catch (err) {
-        container.innerHTML = `<div class="text-center text-xs text-red-500 py-6">Error aplikasi: ${escapeHtml(err.message)}</div>`;
+        container.innerHTML = `<div class="text-center text-xs text-red-500 py-6">${escapeHtml(err.message)}</div>`;
       }
     }
 
@@ -632,3 +635,21 @@
       el.classList.remove('flex');
       syncLegendVisibility();
     }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      setTimeout(() => {
+        if (typeof map !== 'undefined' && map) map.invalidateSize();
+      }, 320);
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderData);
+    document.getElementById('filterStatus').addEventListener('change', renderData);
+    document.getElementById('filterKategori').addEventListener('change', renderData);
+
+    window.addEventListener('resize', () => map.invalidateSize());
+    setTimeout(() => map.invalidateSize(), 200);
+    loadTradisi();
+  </script>
+</body>
+</html>
