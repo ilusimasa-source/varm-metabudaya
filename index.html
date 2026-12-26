@@ -113,13 +113,16 @@
     <!-- Area Peta -->
     <main class="flex-1 relative min-w-0 h-full">
       <!-- Bar Cari Lokasi Langsung di Maps -->
-      <div class="absolute top-3 left-3 right-3 sm:left-4 sm:right-auto sm:w-80 z-[400] flex gap-1.5 bg-white/95 backdrop-blur p-1.5 rounded-xl shadow-lg border border-slate-200">
-        <input id="mapCariWilayah" type="text" placeholder="Cari desa / wilayah di peta..."
-          class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-transparent outline-none"
-          onkeydown="if(event.key==='Enter'){event.preventDefault();cariKoordinatMaps();}" />
-        <button type="button" onclick="cariKoordinatMaps()" class="bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0">
-          Cari
-        </button>
+      <div class="absolute top-3 left-3 right-3 sm:left-4 sm:right-auto sm:w-80 z-[400] flex flex-col gap-1">
+        <div class="flex gap-1.5 bg-white/95 backdrop-blur p-1.5 rounded-xl shadow-lg border border-slate-200">
+          <input id="mapCariWilayah" type="text" placeholder="Cari kampung, desa, kec, kab, prov..."
+            class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-transparent outline-none"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();cariKoordinatMaps();}" />
+          <button type="button" onclick="cariKoordinatMaps()" class="bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0">
+            Cari
+          </button>
+        </div>
+        <div id="mapSearchResults" class="hidden bg-white/95 backdrop-blur rounded-xl shadow-lg border border-slate-200 max-h-52 overflow-y-auto text-xs divide-y divide-slate-100"></div>
       </div>
 
       <div id="map"></div>
@@ -227,6 +230,7 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let dataTradisi = [];
+    let boundaryLayer = null;
 
     const map = L.map('map', { zoomControl: false }).setView([-6.7600, 106.3450], 12);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
@@ -248,6 +252,78 @@
         lapKoord.value = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
       }
     });
+
+    function clearBoundary() {
+      if (boundaryLayer) {
+        map.removeLayer(boundaryLayer);
+        boundaryLayer = null;
+      }
+    }
+
+    function pilihHasilWilayah(item) {
+      const lat = parseFloat(item.lat);
+      const lng = parseFloat(item.lon);
+      const resultsEl = document.getElementById('mapSearchResults');
+      resultsEl.classList.add('hidden');
+      document.getElementById('mapCariWilayah').value = item.display_name.split(',')[0];
+
+      clearBoundary();
+
+      if (item.geojson && (item.geojson.type === 'Polygon' || item.geojson.type === 'MultiPolygon')) {
+        boundaryLayer = L.geoJSON(item.geojson, {
+          style: {
+            color: '#facc15',
+            weight: 3,
+            dashArray: '6, 4',
+            fillColor: '#facc15',
+            fillOpacity: 0.12
+          }
+        }).addTo(map);
+        map.fitBounds(boundaryLayer.getBounds(), { padding: [30, 30] });
+      } else {
+        map.flyTo([lat, lng], 15, { duration: 0.8 });
+      }
+
+      const lapKoord = document.getElementById('lapKoordinat');
+      if (lapKoord) lapKoord.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    }
+
+    async function cariKoordinatMaps() {
+      const wilayah = document.getElementById('mapCariWilayah').value.trim();
+      const resultsEl = document.getElementById('mapSearchResults');
+      if (!wilayah) return alert('Ketik dulu nama kampung, desa, kecamatan, kabupaten, atau provinsi!');
+
+      resultsEl.classList.remove('hidden');
+      resultsEl.innerHTML = `<div class="p-2.5 text-slate-500">Mencari wilayah...</div>`;
+
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&polygon_geojson=1&countrycodes=id&limit=6&q=${encodeURIComponent(wilayah)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (!data || data.length === 0) {
+          resultsEl.innerHTML = `<div class="p-2.5 text-red-600">Lokasi tidak ditemukan. Coba tambah nama kecamatan/kabupaten.</div>`;
+          return;
+        }
+
+        resultsEl.innerHTML = '';
+        data.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-3 py-2 hover:bg-emerald-50 transition';
+          const labelUtama = item.name || item.display_name.split(',')[0];
+          const tipe = item.addresstype || item.type || '';
+          btn.innerHTML = `
+            <div class="font-semibold text-slate-800">${escapeHtml(labelUtama)} <span class="text-[10px] font-normal text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">${escapeHtml(tipe)}</span></div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(item.display_name)}</div>
+          `;
+          btn.onclick = () => pilihHasilWilayah(item);
+          resultsEl.appendChild(btn);
+        });
+      } catch (err) {
+        resultsEl.innerHTML = `<div class="p-2.5 text-red-600">Gagal mencari lokasi: ${escapeHtml(err.message)}</div>`;
+      }
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -442,26 +518,6 @@
       openModal('modalDetail');
     }
 
-    async function cariKoordinatMaps() {
-      const wilayah = document.getElementById('mapCariWilayah').value.trim();
-      if (!wilayah) return alert('Ketik dulu nama desa atau wilayah yang mau dicari!');
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(wilayah + ', Indonesia')}`);
-        const data = await res.json();
-        if (data && data.length > 0) {
-          const lat = parseFloat(data[0].lat);
-          const lng = parseFloat(data[0].lon);
-          map.flyTo([lat, lng], 14, { duration: 0.8 });
-          const lapKoord = document.getElementById('lapKoordinat');
-          if (lapKoord) lapKoord.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-        } else {
-          alert('Lokasi tidak ditemukan.');
-        }
-      } catch (err) {
-        alert('Gagal mencari lokasi: ' + err.message);
-      }
-    }
-
     function openLaporanModal(tab = 'form') {
       openModal('modalLaporan');
       switchLaporanTab(tab);
@@ -475,129 +531,4 @@
       const btnForm = document.getElementById('tabBtnForm');
       const btnKelola = document.getElementById('tabBtnKelola');
       btnForm.className = isForm
-        ? 'px-3 py-2 font-semibold border-b-2 border-emerald-700 text-emerald-800'
-        : 'px-3 py-2 font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
-      btnKelola.className = !isForm
-        ? 'px-3 py-2 font-semibold border-b-2 border-emerald-700 text-emerald-800'
-        : 'px-3 py-2 font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
-
-      if (!isForm) loadAdminData();
-    }
-
-    document.getElementById('formLaporan').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      const btn = document.getElementById('btnSubmitLaporan');
-      const parts = document.getElementById('lapKoordinat').value.trim().split(',').map(v => parseFloat(v.trim()));
-      if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) {
-        return alert('Format koordinat tidak valid! Contoh: -6.7745, 106.3422');
-      }
-      const [lat, lng] = parts;
-      btn.disabled = true;
-      btn.innerText = 'Menyimpan ke peta...';
-      const { error } = await db.from('tradisi_budaya').insert([{
-        nama: document.getElementById('lapTradisi').value.trim(),
-        lokasi: document.getElementById('lapLokasi').value.trim(),
-        lat, lng,
-        kategori: document.getElementById('lapKategori').value,
-        status: document.getElementById('lapStatus').value,
-        deskripsi: document.getElementById('lapKeterangan').value.trim(),
-        regenerasi: document.getElementById('lapKeterangan').value.trim()
-      }]);
-      btn.disabled = false;
-      btn.innerText = 'Tambahkan ke Peta';
-      if (error) return alert('Gagal menambahkan situs: ' + error.message);
-      alert('Situs tradisi berhasil ditambahkan ke peta!');
-      this.reset();
-      closeModal('modalLaporan');
-      await loadTradisi();
-      map.flyTo([lat, lng], 15, { duration: 0.8 });
-    });
-
-    async function loadAdminData() {
-      const { data: laporan } = await db.from('laporan_warga').select('*').eq('status_verifikasi', 'menunggu').order('id', { ascending: false });
-      const lapEl = document.getElementById('adminLaporanList');
-      if (!laporan || laporan.length === 0) {
-        lapEl.innerHTML = `<p class="text-xs text-slate-400 italic">Tidak ada laporan baru yang menunggu verifikasi.</p>`;
-      } else {
-        lapEl.innerHTML = laporan.map(l => `
-          <div class="p-3 bg-slate-50 border rounded-lg flex flex-col sm:flex-row justify-between gap-2 items-start sm:items-center">
-            <div class="text-xs">
-              <div class="font-bold text-slate-800">${escapeHtml(l.nama_tradisi)} ${getStatusBadge(l.status)}</div>
-              <div class="text-slate-500">Pelapor: ${escapeHtml(l.nama_pelapor)} | Lokasi: ${escapeHtml(l.lokasi)}</div>
-              <div class="text-slate-600 mt-1">${escapeHtml(l.keterangan)}</div>
-            </div>
-            <div class="flex gap-2 shrink-0">
-              <button onclick="setujuiLaporan(${Number(l.id)}, '${escapeHtml(l.nama_tradisi)}', '${escapeHtml(l.lokasi)}', '${escapeHtml(l.status)}', '${escapeHtml(l.keterangan || '')}')" class="bg-green-600 hover:bg-green-700 text-white text-xs px-3 py-1 rounded">Setujui</button>
-              <button onclick="tolakLaporan(${Number(l.id)})" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1 rounded">Tolak</button>
-            </div>
-          </div>
-        `).join('');
-      }
-
-      const listEl = document.getElementById('adminTradisiList');
-      listEl.innerHTML = dataTradisi.map(t => `
-        <div class="flex justify-between items-center p-2 bg-slate-50 border rounded text-xs">
-          <div><span class="font-semibold">${escapeHtml(t.nama)}</span> — <span class="text-slate-500">${escapeHtml(t.lokasi)}</span></div>
-          <button onclick="hapusTradisi(${Number(t.id)})" class="text-red-600 hover:underline font-medium">Hapus</button>
-        </div>
-      `).join('');
-    }
-
-    async function setujuiLaporan(id, nama, lokasi, status, keterangan) {
-      await db.from('tradisi_budaya').insert([{ nama, lokasi, lat: -6.7600, lng: 106.3450, kategori: 'Tradisi Harian', status, regenerasi: keterangan, deskripsi: keterangan }]);
-      await db.from('laporan_warga').update({ status_verifikasi: 'disetujui' }).eq('id', id);
-      await loadTradisi();
-      loadAdminData();
-    }
-
-    async function tolakLaporan(id) {
-      await db.from('laporan_warga').update({ status_verifikasi: 'ditolak' }).eq('id', id);
-      loadAdminData();
-    }
-
-    async function hapusTradisi(id) {
-      if (!confirm('Yakin ingin menghapus data tradisi ini dari peta?')) return;
-      await db.from('tradisi_budaya').delete().eq('id', id);
-      await loadTradisi();
-      loadAdminData();
-    }
-
-    function syncLegendVisibility() {
-      const anyModalOpen = ['modalDetail', 'modalLaporan'].some(id => {
-        const el = document.getElementById(id);
-        return el && !el.classList.contains('hidden');
-      });
-      const legend = document.getElementById('legendStatus');
-      if (legend) legend.classList.toggle('hidden', anyModalOpen);
-    }
-
-    function openModal(id) {
-      const el = document.getElementById(id);
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-      syncLegendVisibility();
-    }
-
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-      syncLegendVisibility();
-    }
-
-    function toggleSidebar() {
-      document.getElementById('sidebar').classList.toggle('-translate-x-full');
-      setTimeout(() => {
-        if (typeof map !== 'undefined' && map) map.invalidateSize();
-      }, 320);
-    }
-
-    document.getElementById('searchInput').addEventListener('input', renderData);
-    document.getElementById('filterStatus').addEventListener('change', renderData);
-    document.getElementById('filterKategori').addEventListener('change', renderData);
-
-    window.addEventListener('resize', () => map.invalidateSize());
-    loadTradisi();
-  </script>
-</body>
-</html>
+        ? 'px-3 py-2 font-semibold border-b-2 border-emerald-700 text-emerald
