@@ -12,10 +12,10 @@
     html, body {
       max-width: 100%;
       overflow-x: hidden;
+      height: 100%;
     }
     #map {
-      height: calc(100vh - 64px);
-      height: calc(100dvh - 64px);
+      height: 100%;
       width: 100%;
       z-index: 1;
     }
@@ -31,10 +31,10 @@
     .pin-punah { background-color: #dc2626; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans overflow-x-hidden md:overflow-hidden">
+<body class="bg-slate-50 text-slate-800 font-sans flex flex-col h-screen h-[100dvh] overflow-hidden">
 
   <!-- Navbar -->
-  <header class="min-h-16 py-2 bg-emerald-900 text-white px-3 md:px-6 flex items-center justify-between gap-2 shadow-md relative z-20">
+  <header class="min-h-16 py-2 bg-emerald-900 text-white px-3 md:px-6 flex items-center justify-between gap-2 shadow-md relative z-20 shrink-0">
     <div class="flex items-center gap-2.5 min-w-0">
       <div class="w-9 h-9 shrink-0 bg-amber-400 text-emerald-950 rounded-lg flex items-center justify-center font-bold text-base shadow">
         <i class="fa-solid fa-map-location-dot"></i>
@@ -48,22 +48,19 @@
       <button onclick="toggleSidebar()" class="md:hidden bg-emerald-800 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap shrink-0" aria-label="Toggle Sidebar">
         <i class="fa-solid fa-bars"></i>
       </button>
-      <button onclick="openAdminPanel()" class="bg-emerald-800 hover:bg-emerald-700 text-white px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm transition border border-emerald-700 whitespace-nowrap shrink-0">
-        <i class="fa-solid fa-shield-halved mr-1"></i>Admin
-      </button>
-      <button onclick="openModal('modalLaporan')" class="bg-amber-400 hover:bg-amber-300 text-emerald-950 font-semibold px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm transition shadow whitespace-nowrap shrink-0">
-        <i class="fa-solid fa-plus mr-1"></i>Lapor
+      <button onclick="openLaporanModal('form')" class="bg-amber-400 hover:bg-amber-300 text-emerald-950 font-semibold px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm transition shadow whitespace-nowrap shrink-0">
+        <i class="fa-solid fa-plus mr-1"></i>Lapor & Kelola
       </button>
     </div>
   </header>
 
   <!-- Main Content -->
-  <div class="flex relative">
+  <div class="flex flex-1 min-h-0 relative">
     <!-- Sidebar Kiri -->
-    <aside id="sidebar" class="w-full sm:w-80 md:w-96 bg-white h-[calc(100vh-64px)] h-[calc(100dvh-64px)] shadow-lg z-10 flex flex-col border-r border-slate-200 absolute md:relative transition-transform -translate-x-full md:translate-x-0">
+    <aside id="sidebar" class="w-full sm:w-80 md:w-96 bg-white h-full shadow-lg z-20 flex flex-col border-r border-slate-200 absolute md:relative transition-transform -translate-x-full md:translate-x-0">
 
       <!-- Statistik Ringkas -->
-      <div class="p-3 sm:p-4 bg-emerald-50 border-b border-emerald-100 grid grid-cols-3 gap-2 text-center">
+      <div class="p-3 sm:p-4 bg-emerald-50 border-b border-emerald-100 grid grid-cols-3 gap-2 text-center shrink-0">
         <div class="bg-white p-2 rounded-lg border border-emerald-100 shadow-sm">
           <div id="stat-terjaga" class="text-lg font-bold text-green-600">0</div>
           <div class="text-[11px] text-slate-600 font-medium">Terjaga</div>
@@ -79,7 +76,7 @@
       </div>
 
       <!-- Filter & Pencarian -->
-      <div class="p-3 sm:p-4 border-b border-slate-200 space-y-3">
+      <div class="p-3 sm:p-4 border-b border-slate-200 space-y-3 shrink-0">
         <div class="relative">
           <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-400 text-sm"></i>
           <input id="searchInput" type="text" placeholder="Cari tradisi, desa, atau kasepuhan..."
@@ -111,9 +108,21 @@
     </aside>
 
     <!-- Area Peta -->
-    <main class="flex-1 relative min-w-0">
+    <main class="flex-1 relative min-w-0 h-full">
+      <!-- Bar Cari Lokasi Langsung di Maps -->
+      <div class="absolute top-3 left-3 right-3 sm:left-4 sm:right-auto sm:w-80 z-[400] flex gap-1.5 bg-white/95 backdrop-blur p-1.5 rounded-xl shadow-lg border border-slate-200">
+        <input id="mapCariWilayah" type="text" placeholder="Cari desa / wilayah di peta..."
+          class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-transparent outline-none"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();cariKoordinatMaps();}" />
+        <button type="button" onclick="cariKoordinatMaps()" class="bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0">
+          Cari
+        </button>
+      </div>
+
       <div id="map"></div>
-      <div class="absolute bottom-4 right-4 bg-white/95 backdrop-blur px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-200 z-[400] text-xs space-y-1">
+
+      <!-- Legenda Status Keberlangsungan -->
+      <div id="legendStatus" class="absolute bottom-4 right-4 bg-white/95 backdrop-blur px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-200 z-[400] text-xs space-y-1 transition-opacity">
         <div class="font-bold text-slate-700 mb-1">Status Keberlangsungan</div>
         <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-green-600 inline-block"></span> Terjaga</div>
         <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-yellow-500 inline-block"></span> Mulai Pudar</div>
@@ -123,118 +132,86 @@
   </div>
 
   <!-- Modal Detail Arsip Tradisi -->
-  <div id="modalDetail" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+  <div id="modalDetail" class="fixed inset-0 bg-black/50 z-[999] hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
       <div id="detailContent"></div>
     </div>
   </div>
 
-  <!-- Modal Laporan Warga -->
-  <div id="modalLaporan" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-lg font-bold text-emerald-900"><i class="fa-solid fa-bullhorn mr-2"></i>Lapor / Usulkan Tradisi</h2>
-        <button onclick="closeModal('modalLaporan')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+  <!-- Modal Laporan + Kelola (Gabungan Admin) -->
+  <div id="modalLaporan" class="fixed inset-0 bg-black/60 z-[999] hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-emerald-900 text-white px-5 py-3.5 flex justify-between items-center shrink-0">
+        <h2 class="text-base sm:text-lg font-bold"><i class="fa-solid fa-bullhorn mr-2"></i>Lapor & Kelola Tradisi</h2>
+        <button onclick="closeModal('modalLaporan')" class="text-emerald-200 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
       </div>
-      <form id="formLaporan" class="space-y-3 text-sm">
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Nama Tradisi / Situs Budaya</label>
-          <input id="lapTradisi" type="text" required placeholder="Contoh: Tradisi Neres" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
-        </div>
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Desa / Kasepuhan</label>
-          <input id="lapLokasi" type="text" required placeholder="Contoh: Ciusul, Cibeber" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
-        </div>
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Titik Koordinat (Copy dari Google Maps)</label>
-          <input id="lapKoordinat" type="text" required placeholder="Contoh: -6.7745, 106.3422" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
-          <p class="text-[11px] text-slate-500 mt-1">Klik kanan lokasi di Google Maps lalu klik angkanya untuk menyalin koordinat.</p>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">Kategori</label>
-            <select id="lapKategori" class="w-full p-2 border border-slate-300 rounded-lg bg-white outline-none">
-              <option value="Upacara Adat">Upacara Adat</option>
-              <option value="Ketahanan Pangan">Ketahanan Pangan</option>
-              <option value="Kesenian Lisan">Kesenian Lisan</option>
-              <option value="Tradisi Harian">Tradisi Harian</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">Status</label>
-            <select id="lapStatus" class="w-full p-2 border border-slate-300 rounded-lg bg-white outline-none">
-              <option value="terjaga">Terjaga</option>
-              <option value="pudar">Mulai Pudar</option>
-              <option value="punah">Punah</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="block font-medium text-slate-700 mb-1">Keterangan / Kondisi Regenerasi</label>
-          <textarea id="lapKeterangan" rows="3" required placeholder="Ceritakan singkat sejarah dan kondisi tradisi..." class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none"></textarea>
-        </div>
-        <button type="submit" id="btnSubmitLaporan" class="w-full bg-emerald-800 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition mt-2">
-          Tambahkan ke Peta
+
+      <!-- Tab -->
+      <div class="flex border-b border-slate-200 bg-slate-50 px-4 pt-2 gap-2 text-xs sm:text-sm shrink-0">
+        <button id="tabBtnForm" type="button" onclick="switchLaporanTab('form')" class="px-3 py-2 font-semibold border-b-2 border-emerald-700 text-emerald-800">
+          Lapor / Tambah
         </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Modal Panel Admin -->
-  <div id="modalAdmin" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="bg-emerald-900 text-white px-6 py-4 flex justify-between items-center">
-        <h2 class="text-lg font-bold"><i class="fa-solid fa-shield-halved mr-2"></i>Panel Admin VARM Cibeber</h2>
-        <button onclick="closeModal('modalAdmin')" class="text-emerald-200 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+        <button id="tabBtnKelola" type="button" onclick="switchLaporanTab('kelola')" class="px-3 py-2 font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Verifikasi & Arsip
+        </button>
       </div>
 
-      <div class="p-6 overflow-y-auto space-y-6 text-sm flex-1">
-        <div>
-          <h3 class="font-bold text-slate-800 text-base mb-3 border-b pb-2"><i class="fa-solid fa-inbox mr-1 text-amber-500"></i> Laporan Warga Menunggu Verifikasi</h3>
-          <div id="adminLaporanList" class="space-y-3">
-            <p class="text-slate-400 text-xs">Memuat laporan...</p>
+      <div class="p-5 overflow-y-auto text-sm flex-1">
+        <!-- Tab 1: Form Lapor -->
+        <form id="formLaporan" class="space-y-3">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama Tradisi / Situs Budaya</label>
+            <input id="lapTradisi" type="text" required placeholder="Contoh: Tradisi Neres" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
           </div>
-        </div>
-
-        <div>
-          <h3 class="font-bold text-slate-800 text-base mb-3 border-b pb-2"><i class="fa-solid fa-plus-circle mr-1 text-emerald-600"></i> Tambah Data Tradisi Baru</h3>
-          <form id="formAdminTambah" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input id="admNama" type="text" required placeholder="Nama Tradisi" class="p-2 border rounded-lg">
-            <input id="admLokasi" type="text" required placeholder="Desa / Kasepuhan" class="p-2 border rounded-lg">
-
-            <div class="md:col-span-2 flex gap-2">
-              <input id="admCariWilayah" type="text" placeholder="Ketik nama wilayah (cth: Rangkasbitung)" class="flex-1 p-2 border rounded-lg">
-              <button type="button" onclick="cariKoordinat()" class="bg-amber-400 hover:bg-amber-300 text-emerald-950 font-semibold px-4 py-2 rounded-lg text-xs transition">
-                Cari Lokasi
-              </button>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Desa / Kasepuhan</label>
+            <input id="lapLokasi" type="text" required placeholder="Contoh: Ciusul, Cibeber" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Titik Koordinat (Copy dari Google Maps atau Klik Peta)</label>
+            <input id="lapKoordinat" type="text" required placeholder="Contoh: -6.7745, 106.3422" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
+            <p class="text-[11px] text-slate-500 mt-1">Gunakan bar cari di atas peta untuk menggeser lokasi, lalu klik peta atau salin koordinat.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Kategori</label>
+              <select id="lapKategori" class="w-full p-2 border border-slate-300 rounded-lg bg-white outline-none">
+                <option value="Upacara Adat">Upacara Adat</option>
+                <option value="Ketahanan Pangan">Ketahanan Pangan</option>
+                <option value="Kesenian Lisan">Kesenian Lisan</option>
+                <option value="Tradisi Harian">Tradisi Harian</option>
+              </select>
             </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Status Keberlangsungan</label>
+              <select id="lapStatus" class="w-full p-2 border border-slate-300 rounded-lg bg-white outline-none">
+                <option value="terjaga">Terjaga</option>
+                <option value="pudar">Mulai Pudar</option>
+                <option value="punah">Punah</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Keterangan / Kondisi Regenerasi</label>
+            <textarea id="lapKeterangan" rows="3" required placeholder="Ceritakan singkat sejarah dan kondisi tradisi..." class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none"></textarea>
+          </div>
+          <button type="submit" id="btnSubmitLaporan" class="w-full bg-emerald-800 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition mt-2">
+            Tambahkan ke Peta
+          </button>
+        </form>
 
-            <input id="admLat" type="number" step="any" required placeholder="Latitude (cth: -6.76)" class="p-2 border rounded-lg">
-            <input id="admLng" type="number" step="any" required placeholder="Longitude (cth: 106.34)" class="p-2 border rounded-lg">
-            <select id="admKategori" class="p-2 border rounded-lg bg-white">
-              <option value="Upacara Adat">Upacara Adat</option>
-              <option value="Ketahanan Pangan">Ketahanan Pangan</option>
-              <option value="Kesenian Lisan">Kesenian Lisan</option>
-              <option value="Tradisi Harian">Tradisi Harian</option>
-            </select>
-            <select id="admStatus" class="p-2 border rounded-lg bg-white">
-              <option value="terjaga">Terjaga</option>
-              <option value="pudar">Mulai Pudar</option>
-              <option value="punah">Punah</option>
-            </select>
-            <input id="admFotoUrl" type="url" placeholder="Link Foto (opsional, https://...)" class="p-2 border rounded-lg">
-            <input id="admVideoUrl" type="url" placeholder="Link Video YouTube (opsional)" class="p-2 border rounded-lg">
-            <textarea id="admRegenerasi" rows="2" placeholder="Kondisi regenerasi / pewarisan" class="p-2 border rounded-lg md:col-span-2"></textarea>
-            <textarea id="admDeskripsi" rows="2" required placeholder="Deskripsi lengkap tradisi" class="p-2 border rounded-lg md:col-span-2"></textarea>
-            <button type="submit" class="md:col-span-2 bg-emerald-800 hover:bg-emerald-700 text-white font-semibold py-2 rounded-lg transition">
-              Simpan ke Database & Peta
-            </button>
-          </form>
-        </div>
-
-        <div>
-          <h3 class="font-bold text-slate-800 text-base mb-3 border-b pb-2"><i class="fa-solid fa-database mr-1 text-slate-600"></i> Daftar Arsip Aktif</h3>
-          <div id="adminTradisiList" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        <!-- Tab 2: Verifikasi & Arsip Aktif -->
+        <div id="panelKelola" class="hidden space-y-6">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm mb-2 border-b pb-1.5">Laporan Warga Menunggu Verifikasi</h3>
+            <div id="adminLaporanList" class="space-y-2">
+              <p class="text-xs text-slate-400">Memuat laporan...</p>
+            </div>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm mb-2 border-b pb-1.5">Daftar Arsip Aktif</h3>
+            <div id="adminTradisiList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -261,11 +238,9 @@
 
     const markersLayer = L.layerGroup().addTo(map);
     map.on('click', (e) => {
-      const latInput = document.getElementById('admLat');
-      const lngInput = document.getElementById('admLng');
-      if (latInput && lngInput) {
-        latInput.value = e.latlng.lat.toFixed(6);
-        lngInput.value = e.latlng.lng.toFixed(6);
+      const lapKoord = document.getElementById('lapKoordinat');
+      if (lapKoord) {
+        lapKoord.value = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
       }
     });
 
@@ -306,7 +281,6 @@
       try {
         const { data, error } = await db.from('tradisi_budaya').select('*');
         if (error) {
-          console.error('LOAD TRADISI:', error);
           container.innerHTML = `<div class="text-center text-xs text-red-500 py-6">Gagal memuat data: ${escapeHtml(error.message)}</div>`;
           return;
         }
@@ -457,35 +431,52 @@
             <p class="text-amber-800 text-xs leading-relaxed">${escapeHtml(item.regenerasi || '-')}</p>
           </div>
           ${videoHtml}
-          <div class="border-t pt-3">
-            <button onclick="toggleFormMedia()" class="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-lg border border-emerald-200 text-xs transition">
-              <i class="fa-solid fa-photo-film mr-1"></i> + Tambah / Ubah Foto & Video
-            </button>
-            <form id="formMediaDetail" onsubmit="simpanMedia(event, ${Number(item.id)})" class="hidden mt-3 space-y-2 bg-slate-50 p-3 rounded-lg border">
-              <input id="editFotoUrl" type="url" value="${escapeHtml(item.foto_url || '')}" placeholder="Link Foto (https://...)" class="w-full p-2 text-xs border rounded-lg bg-white">
-              <input id="editVideoUrl" type="url" value="${escapeHtml(item.video_url || '')}" placeholder="Link Video YouTube (https://youtube.com/...)" class="w-full p-2 text-xs border rounded-lg bg-white">
-              <button type="submit" class="w-full py-2 bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition">Simpan Media</button>
-            </form>
-          </div>
           <button onclick="closeModal('modalDetail')" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition">Tutup</button>
         </div>
       `;
       openModal('modalDetail');
     }
 
-    function toggleFormMedia() {
-      document.getElementById('formMediaDetail').classList.toggle('hidden');
+    async function cariKoordinatMaps() {
+      const wilayah = document.getElementById('mapCariWilayah').value.trim();
+      if (!wilayah) return alert('Ketik dulu nama desa atau wilayah yang mau dicari!');
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(wilayah + ', Indonesia')}`);
+        const data = await res.json();
+        if (data && data.length > 0) {
+          const lat = parseFloat(data[0].lat);
+          const lng = parseFloat(data[0].lon);
+          map.flyTo([lat, lng], 14, { duration: 0.8 });
+          const lapKoord = document.getElementById('lapKoordinat');
+          if (lapKoord) lapKoord.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        } else {
+          alert('Lokasi tidak ditemukan.');
+        }
+      } catch (err) {
+        alert('Gagal mencari lokasi: ' + err.message);
+      }
     }
 
-    async function simpanMedia(e, id) {
-      e.preventDefault();
-      const foto_url = document.getElementById('editFotoUrl').value.trim() || null;
-      const video_url = document.getElementById('editVideoUrl').value.trim() || null;
-      const { error } = await db.from('tradisi_budaya').update({ foto_url, video_url }).eq('id', id);
-      if (error) return alert('Gagal menyimpan media: ' + error.message);
-      alert('Foto & video berhasil disimpan!');
-      await loadTradisi();
-      showDetail(id);
+    function openLaporanModal(tab = 'form') {
+      openModal('modalLaporan');
+      switchLaporanTab(tab);
+    }
+
+    function switchLaporanTab(tab) {
+      const isForm = tab === 'form';
+      document.getElementById('formLaporan').classList.toggle('hidden', !isForm);
+      document.getElementById('panelKelola').classList.toggle('hidden', isForm);
+
+      const btnForm = document.getElementById('tabBtnForm');
+      const btnKelola = document.getElementById('tabBtnKelola');
+      btnForm.className = isForm
+        ? 'px-3 py-2 font-semibold border-b-2 border-emerald-700 text-emerald-800'
+        : 'px-3 py-2 font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+      btnKelola.className = !isForm
+        ? 'px-3 py-2 font-semibold border-b-2 border-emerald-700 text-emerald-800'
+        : 'px-3 py-2 font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+
+      if (!isForm) loadAdminData();
     }
 
     document.getElementById('formLaporan').addEventListener('submit', async function(e) {
@@ -517,31 +508,6 @@
       map.flyTo([lat, lng], 15, { duration: 0.8 });
     });
 
-    async function openAdminPanel() {
-      openModal('modalAdmin');
-      loadAdminData();
-    }
-
-    async function cariKoordinat() {
-      const wilayah = document.getElementById('admCariWilayah').value.trim();
-      if (!wilayah) return alert('Ketik dulu nama desa atau wilayah yang mau dicari!');
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(wilayah + ', Indonesia')}`);
-        const data = await res.json();
-        if (data && data.length > 0) {
-          const lat = parseFloat(data[0].lat).toFixed(6);
-          const lng = parseFloat(data[0].lon).toFixed(6);
-          document.getElementById('admLat').value = lat;
-          document.getElementById('admLng').value = lng;
-          map.flyTo([lat, lng], 14, { duration: 0.8 });
-        } else {
-          alert('Lokasi tidak ditemukan.');
-        }
-      } catch (err) {
-        alert('Gagal mencari lokasi: ' + err.message);
-      }
-    }
-
     async function loadAdminData() {
       const { data: laporan } = await db.from('laporan_warga').select('*').eq('status_verifikasi', 'menunggu').order('id', { ascending: false });
       const lapEl = document.getElementById('adminLaporanList');
@@ -549,7 +515,7 @@
         lapEl.innerHTML = `<p class="text-xs text-slate-400 italic">Tidak ada laporan baru yang menunggu verifikasi.</p>`;
       } else {
         lapEl.innerHTML = laporan.map(l => `
-          <div class="p-3 bg-slate-50 border rounded-lg flex flex-col md:flex-row justify-between gap-3 items-start md:items-center">
+          <div class="p-3 bg-slate-50 border rounded-lg flex flex-col sm:flex-row justify-between gap-2 items-start sm:items-center">
             <div class="text-xs">
               <div class="font-bold text-slate-800">${escapeHtml(l.nama_tradisi)} ${getStatusBadge(l.status)}</div>
               <div class="text-slate-500">Pelapor: ${escapeHtml(l.nama_pelapor)} | Lokasi: ${escapeHtml(l.lokasi)}</div>
@@ -591,37 +557,29 @@
       loadAdminData();
     }
 
-    document.getElementById('formAdminTambah').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      const { error } = await db.from('tradisi_budaya').insert([{
-        nama: document.getElementById('admNama').value,
-        lokasi: document.getElementById('admLokasi').value,
-        lat: parseFloat(document.getElementById('admLat').value),
-        lng: parseFloat(document.getElementById('admLng').value),
-        kategori: document.getElementById('admKategori').value,
-        status: document.getElementById('admStatus').value,
-        foto_url: document.getElementById('admFotoUrl').value || null,
-        video_url: document.getElementById('admVideoUrl').value || null,
-        regenerasi: document.getElementById('admRegenerasi').value,
-        deskripsi: document.getElementById('admDeskripsi').value
-      }]);
-      if (error) return alert('Gagal menyimpan: ' + error.message);
-      alert('Data tradisi berhasil ditambahkan!');
-      this.reset();
-      await loadTradisi();
-      loadAdminData();
-    });
+    function syncLegendVisibility() {
+      const anyModalOpen = ['modalDetail', 'modalLaporan'].some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      const legend = document.getElementById('legendStatus');
+      if (legend) legend.classList.toggle('hidden', anyModalOpen);
+    }
 
     function openModal(id) {
       const el = document.getElementById(id);
       el.classList.remove('hidden');
       el.classList.add('flex');
+      syncLegendVisibility();
     }
+
     function closeModal(id) {
       const el = document.getElementById(id);
       el.classList.add('hidden');
       el.classList.remove('flex');
+      syncLegendVisibility();
     }
+
     function toggleSidebar() {
       document.getElementById('sidebar').classList.toggle('-translate-x-full');
       setTimeout(() => {
@@ -633,6 +591,7 @@
     document.getElementById('filterStatus').addEventListener('change', renderData);
     document.getElementById('filterKategori').addEventListener('change', renderData);
 
+    window.addEventListener('resize', () => map.invalidateSize());
     loadTradisi();
   </script>
 </body>
