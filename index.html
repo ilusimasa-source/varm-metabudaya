@@ -198,6 +198,16 @@
               </select>
             </div>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">URL Foto (opsional)</label>
+              <input id="lapFoto" type="url" placeholder="https://.../foto.jpg" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">Link Video YouTube (opsional)</label>
+              <input id="lapVideo" type="url" placeholder="https://youtu.be/..." class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none">
+            </div>
+          </div>
           <div>
             <label class="block font-medium text-slate-700 mb-1">Keterangan / Kondisi Regenerasi</label>
             <textarea id="lapKeterangan" rows="3" required placeholder="Ceritakan singkat sejarah dan kondisi tradisi..." class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-600 outline-none"></textarea>
@@ -507,7 +517,10 @@
             <p class="text-amber-800 text-xs leading-relaxed">${escapeHtml(item.regenerasi || '-')}</p>
           </div>
           ${videoHtml}
-          <button onclick="closeModal('modalDetail')" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition">Tutup</button>
+          <div class="flex gap-2">
+            <button onclick="closeModal('modalDetail')" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition">Tutup</button>
+            <button onclick="hapusTradisi(${Number(item.id)}, true)" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition">Hapus Arsip</button>
+          </div>
         </div>
       `;
       openModal('modalDetail');
@@ -551,6 +564,8 @@
         lat, lng,
         kategori: document.getElementById('lapKategori').value,
         status: document.getElementById('lapStatus').value,
+        foto_url: document.getElementById('lapFoto').value.trim() || null,
+        video_url: document.getElementById('lapVideo').value.trim() || null,
         deskripsi: document.getElementById('lapKeterangan').value.trim(),
         regenerasi: document.getElementById('lapKeterangan').value.trim()
       }]);
@@ -606,11 +621,30 @@
       loadAdminData();
     }
 
-    async function hapusTradisi(id) {
+    async function hapusTradisi(id, closeDetailAfter = false) {
       if (!confirm('Yakin ingin menghapus data tradisi ini dari peta?')) return;
-      await db.from('tradisi_budaya').delete().eq('id', id);
+      const { data, error } = await db
+        .from('tradisi_budaya')
+        .delete()
+        .eq('id', id)
+        .select();
+
+      if (error) {
+        alert('Gagal menghapus data: ' + error.message);
+        return;
+      }
+      if (!data || data.length === 0) {
+        alert('Data tidak terhapus (cek RLS Policy DELETE di Supabase atau ID tidak ditemukan).');
+        return;
+      }
+
+      alert('Data tradisi berhasil dihapus.');
+      if (closeDetailAfter) closeModal('modalDetail');
       await loadTradisi();
-      loadAdminData();
+      const panelKelola = document.getElementById('panelKelola');
+      if (panelKelola && !panelKelola.classList.contains('hidden')) {
+        loadAdminData();
+      }
     }
 
     function syncLegendVisibility() {
