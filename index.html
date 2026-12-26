@@ -33,6 +33,12 @@
     .pin-terjaga { background-color: #16a34a; }
     .pin-pudar { background-color: #eab308; }
     .pin-punah { background-color: #dc2626; }
+    @media (max-width: 767px) {
+      body.sidebar-open #mapSearchBar,
+      body.sidebar-open #legendStatus {
+        display: none !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans flex flex-col w-full h-full overflow-hidden">
@@ -114,7 +120,7 @@
     <!-- Area Peta -->
     <main class="flex-1 relative min-w-0 h-full">
       <!-- Bar Cari Lokasi Langsung di Maps -->
-      <div class="absolute top-3 left-3 right-3 sm:left-4 sm:right-auto sm:w-80 z-[400] flex flex-col gap-1">
+      <div id="mapSearchBar" class="absolute top-3 left-3 right-3 sm:left-4 sm:right-auto sm:w-80 z-[400] flex flex-col gap-1">
         <div class="flex gap-1.5 bg-white/95 backdrop-blur p-1.5 rounded-xl shadow-lg border border-slate-200">
           <input id="mapCariWilayah" type="text" placeholder="Cari kampung, desa, kec, kab, prov..."
             class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-transparent outline-none"
@@ -434,6 +440,7 @@
         card.onclick = () => {
           if (window.innerWidth < 768) {
             document.getElementById('sidebar').classList.add('-translate-x-full');
+            syncMobileSidebarState();
           }
           if (hasCoords) {
             map.flyTo([lat, lng], 14, { duration: 0.8 });
@@ -670,8 +677,15 @@
       syncLegendVisibility();
     }
 
+    function syncMobileSidebarState() {
+      const sidebar = document.getElementById('sidebar');
+      const isClosed = sidebar ? sidebar.classList.contains('-translate-x-full') : true;
+      document.body.classList.toggle('sidebar-open', !isClosed && window.innerWidth < 768);
+    }
+
     function toggleSidebar() {
       document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      syncMobileSidebarState();
       setTimeout(() => {
         if (typeof map !== 'undefined' && map) map.invalidateSize();
       }, 320);
@@ -681,7 +695,11 @@
     document.getElementById('filterStatus').addEventListener('change', renderData);
     document.getElementById('filterKategori').addEventListener('change', renderData);
 
-    window.addEventListener('resize', () => map.invalidateSize());
+    window.addEventListener('resize', () => {
+      syncMobileSidebarState();
+      map.invalidateSize();
+    });
+    syncMobileSidebarState();
     setTimeout(() => map.invalidateSize(), 200);
     loadTradisi();
   </script>
