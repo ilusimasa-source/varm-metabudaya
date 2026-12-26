@@ -22,7 +22,7 @@
     .pin-punah { background-color: #dc2626; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans overflow-hidden">
+<body class="bg-slate-50 text-slate-800 font-sans overflow-x-hidden md:overflow-hidden">
 
   <!-- Navbar -->
   <header class="h-16 bg-emerald-900 text-white px-4 md:px-6 flex items-center justify-between shadow-md relative z-20">
@@ -747,8 +747,13 @@ function getYouTubeEmbedUrl(url) {
       el.classList.remove('flex');
     }
     function toggleSidebar() {
-      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+  document.getElementById('sidebar').classList.toggle('-translate-x-full');
+  setTimeout(() => {
+    if (typeof map !== 'undefined' && map) {
+      map.invalidateSize();
     }
+  }, 320);
+}
 
     document.getElementById('searchInput').addEventListener('input', renderData);
     document.getElementById('filterStatus').addEventListener('change', renderData);
